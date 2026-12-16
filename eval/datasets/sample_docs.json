@@ -1,0 +1,108 @@
+{
+  "name": "Bundled sample docs",
+  "docs_dir": "sample_docs",
+  "answerable": [
+    {
+      "id": "s1",
+      "question": "How many days of annual leave do full-time employees get?",
+      "file": "acme_employee_handbook.md",
+      "expect": "24 days of paid annual leave"
+    },
+    {
+      "id": "s2",
+      "question": "Can I carry over unused leave to next year?",
+      "file": "acme_employee_handbook.md",
+      "expect": "Up to 5 unused leave days"
+    },
+    {
+      "id": "s3",
+      "question": "When do I need a doctor's note for sick leave?",
+      "file": "acme_employee_handbook.md",
+      "expect": "more than 3 consecutive"
+    },
+    {
+      "id": "s4",
+      "question": "What is the hotel limit per night in London?",
+      "file": "acme_employee_handbook.md",
+      "expect": "300 USD per night in London"
+    },
+    {
+      "id": "s5",
+      "question": "How much is the yearly learning budget?",
+      "file": "acme_employee_handbook.md",
+      "expect": "1,500 USD"
+    },
+    {
+      "id": "s6",
+      "question": "How quickly must I report a stolen laptop?",
+      "file": "acme_employee_handbook.md",
+      "expect": "within 1 hour"
+    },
+    {
+      "id": "s7",
+      "question": "How much does the Plus plan cost?",
+      "file": "nimbus_backup_faq.txt",
+      "expect": "Plus costs 12 USD"
+    },
+    {
+      "id": "s8",
+      "question": "What does error NB-204 mean?",
+      "file": "nimbus_backup_faq.txt",
+      "expect": "NB-204"
+    },
+    {
+      "id": "s9",
+      "question": "Can I get my money back?",
+      "file": "nimbus_backup_faq.txt",
+      "expect": "full refund within 30 days"
+    },
+    {
+      "id": "s10",
+      "question": "How long are old file versions kept on the Business plan?",
+      "file": "nimbus_backup_faq.txt",
+      "expect": "1 year on Business"
+    },
+    {
+      "id": "s11",
+      "question": "Is my data encrypted before it is uploaded?",
+      "file": "nimbus_backup_faq.txt",
+      "expect": "AES-256"
+    },
+    {
+      "id": "s12",
+      "question": "What should I do in the first few minutes of a payments incident?",
+      "file": "payments_incident_runbook.md",
+      "expect": "Acknowledge the page"
+    },
+    {
+      "id": "s13",
+      "question": "How do I fail over to the secondary payment provider?",
+      "file": "payments_incident_runbook.md",
+      "expect": "payments.provider.failover=true"
+    },
+    {
+      "id": "s14",
+      "question": "What counts as a SEV2?",
+      "file": "payments_incident_runbook.md",
+      "expect": "error rate above 5%"
+    },
+    {
+      "id": "s15",
+      "question": "When is a postmortem required?",
+      "file": "payments_incident_runbook.md",
+      "expect": "blameless postmortem"
+    }
+  ],
+  "unanswerable": [
+    "What is the capital of Australia?",
+    "How do I bake sourdough bread?",
+    "Who won the football world cup in 2022?",
+    "What is the company's stock price today?",
+    "Explain how photosynthesis works."
+  ],
+  "near_miss": [
+    "What is the refund policy for the gym membership?",
+    "How many vacation days do contractors get?",
+    "Does Nimbus support Android phones?"
+  ]
+}

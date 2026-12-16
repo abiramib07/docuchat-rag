@@ -1,0 +1,46 @@
+{
+  "name": "Cryptography Unit 2 notes",
+  "docs": ["Cryptography_UNIT 2_Notes (1).pdf"],
+  "notes": "28-page lecture notes (DES, Diffie-Hellman, RSA, Kerberos, OAuth, OpenID). Pages 20-21 are images with no text layer (RSA worked example), so questions about them are labelled as near-miss: the system should say it can't find the answer.",
+  "answerable": [
+    {"id": "des-block-key", "type": "factual", "question": "What is the block size of DES and what is its effective key length?", "pages": [4], "expect": "transformed into 56-bits", "reference": "DES encrypts 64-bit blocks. The key is 64 bits, of which 56 bits are effective (every 8th bit is dropped)."},
+    {"id": "des-rounds", "type": "factual", "question": "How many rounds does DES have and how big is each round subkey?", "pages": [4], "expect": "16 rounds where each round uses 48-bit subkey", "reference": "16 rounds, each using a 48-bit subkey generated from the 56-bit key."},
+    {"id": "des-pc1", "type": "factual", "question": "Which key bits are discarded by PC-1 in DES and what are they called?", "pages": [6], "expect": "bit positions 8, 16, 24, 32, 40, 48, 56, and 64", "reference": "Every eighth bit (positions 8, 16, 24, 32, 40, 48, 56, 64) is discarded; these are parity bits used for error checking."},
+    {"id": "des-shift", "type": "factual", "question": "In which DES rounds do the key halves get a 1-bit left shift?", "pages": [7], "expect": "round 1, 2, 9, and 16", "reference": "Rounds 1, 2, 9 and 16 use a 1-bit left shift; all other rounds use a 2-bit shift."},
+    {"id": "des-sbox", "type": "conceptual", "question": "What does an S-box do in DES?", "pages": [10], "expect": "reduces 6 bits chunk into 4 bits", "reference": "S-boxes are predefined lookup tables that convert each 6-bit chunk into 4 bits (substitution); the outer two bits select the row and the middle four the column."},
+    {"id": "des-mangler", "type": "conceptual", "question": "What steps make up the mangler (F) function in a DES round?", "pages": [8], "expect": "expansion, key mixing, substitution", "reference": "Expansion of the 32-bit right half to 48 bits, XOR with the round subkey (key mixing), S-box substitution back to 32 bits, and a P-box permutation."},
+    {"id": "des-decrypt", "type": "conceptual", "question": "How does DES decryption differ from encryption?", "pages": [13], "expect": "reverse order (from K16 to K1)", "reference": "It uses the same algorithm and key, but the 16 round subkeys are applied in reverse order (K16 to K1)."},
+    {"id": "ecb-weakness", "type": "conceptual", "question": "What is the main weakness of ECB mode?", "pages": [3], "expect": "same plaintext block produces identical ciphertext", "reference": "Identical plaintext blocks produce identical ciphertext blocks, so patterns in the plaintext are visible in the ciphertext."},
+    {"id": "ctr-parallel", "type": "factual", "question": "Which block cipher mode of operation is highly parallelizable?", "pages": [3], "expect": "CTR mode is highly parallelizable", "reference": "Counter (CTR) mode, which turns a block cipher into a stream cipher using a counter; useful for disk and network encryption."},
+    {"id": "skc-nonrepudiation", "type": "conceptual", "question": "Why can't symmetric key cryptography provide non-repudiation?", "pages": [3], "expect": "impossible to find out which party created", "reference": "Because both parties share the same key, it is impossible to prove which party created a given ciphertext."},
+    {"id": "dh-inventors", "type": "factual", "question": "Who proposed the Diffie-Hellman key exchange and in which year?", "pages": [15], "expect": "Whitfield Diffie and Martin Hellman in 1976", "reference": "Whitfield Diffie and Martin Hellman, in 1976."},
+    {"id": "dh-security", "type": "conceptual", "question": "What makes the Diffie-Hellman key exchange secure?", "pages": [18], "expect": "difficulty of calculation discrete logarithms", "reference": "The difficulty of computing discrete logarithms: an eavesdropper who sees the public values cannot derive the shared secret without a private key."},
+    {"id": "dh-params", "type": "factual", "question": "Which parameters do Alice and Bob publicly agree on in Diffie-Hellman?", "pages": [17], "expect": "A large prime number p", "reference": "A large prime p and a generator g that is a primitive root of p; both are public."},
+    {"id": "rsa-keys", "type": "factual", "question": "What are the public key and private key in RSA?", "pages": [19], "expect": "Public Key = (n, e) and the Private Key = (n, d)", "reference": "Public key = (n, e), private key = (n, d)."},
+    {"id": "rsa-e", "type": "factual", "question": "What conditions must the RSA encryption exponent e satisfy?", "pages": [19], "expect": "e should be co-prime with", "reference": "1 < e < phi(n) and gcd(e, phi(n)) = 1, i.e. e is co-prime with phi(n)."},
+    {"id": "rsa-totient", "type": "factual", "question": "How is Euler's totient phi(n) calculated in RSA?", "pages": [19], "expect": "(p - 1) * (q - 1)", "reference": "phi(n) = (p - 1) * (q - 1), where n = p * q."},
+    {"id": "kerberos-components", "type": "factual", "question": "What are the main components of Kerberos?", "pages": [22], "expect": "Ticket Granting Server (TGS)", "reference": "Authentication Server (AS), Ticket Granting Server (TGS), and a database of user credentials and permissions."},
+    {"id": "kerberos-as", "type": "factual", "question": "What does the Kerberos Authentication Server issue after a successful login?", "pages": [22, 23], "expect": "Ticket Granting Ticket", "reference": "A Ticket Granting Ticket (TGT), along with a session key, encrypted with a key derived from the user's password."},
+    {"id": "kerberos-limits", "type": "conceptual", "question": "What are some limitations of Kerberos?", "pages": [24], "expect": "Requires continuously available and secure authentication server", "reference": "Needs a continuously available secure server, services must be modified, central key management is a single point of compromise, assumes clients are secure, scalability challenges."},
+    {"id": "oauth-authz", "type": "conceptual", "question": "Is OAuth used for authentication or authorization?", "pages": [25], "expect": "OAuth is authorization, not authentication", "reference": "Authorization (delegated access), not authentication."},
+    {"id": "oauth21", "type": "factual", "question": "What security changes does OAuth 2.1 introduce?", "pages": [25], "expect": "mandatory PKCE", "reference": "Mandatory PKCE and removal of vulnerable grant types."},
+    {"id": "oauth-token", "type": "procedural", "question": "In the OAuth flow, what does the client send to get an access token?", "pages": [26], "expect": "presents the authorization code, client ID, client secret", "reference": "The authorization code, client ID, client secret and other details, sent to the token endpoint; it receives an access token (and sometimes a refresh token)."},
+    {"id": "oidc-idtoken", "type": "factual", "question": "What is an ID Token in OpenID Connect?", "pages": [28], "expect": "secure JSON Web Token (JWT)", "reference": "A JSON Web Token sent from the OpenID Provider to the Relying Party, containing verifiable claims about the user (e.g. name, email)."},
+    {"id": "oidc-vs-oauth", "type": "comparison", "question": "What is the difference between OpenID Connect and OAuth 2.0?", "pages": [27], "expect": "Verifies who the user is", "reference": "OpenID Connect handles authentication (who the user is) and is built on OAuth 2.0, which handles authorization (what the user or app may access)."},
+    {"id": "sym-vs-asym", "type": "comparison", "question": "Compare symmetric and asymmetric key cryptography in terms of keys used.", "pages": [1, 14], "expect": "single shared secret key", "reference": "Symmetric uses one shared secret key for both encryption and decryption; asymmetric uses a key pair (public key to encrypt, private key to decrypt)."}
+  ],
+  "unanswerable": [
+    "What is the capital of France?",
+    "How do I make masala chai?",
+    "Who won the cricket world cup in 2011?",
+    "Explain how photosynthesis works.",
+    "Who is the CEO of Google?"
+  ],
+  "near_miss": [
+    "How many rounds does AES-256 use?",
+    "What is elliptic curve cryptography?",
+    "How does the SHA-256 hash function work?",
+    "What values of p and q are used in the worked RSA example?",
+    "What is the default lifetime of a Kerberos ticket?"
+  ]
+}

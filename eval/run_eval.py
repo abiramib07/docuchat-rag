@@ -1,110 +1,101 @@
-"""Retrieval evaluation on the bundled sample documents.
+"""Retrieval evaluation (no LLM calls: free, fast, deterministic).
 
-Measures retrieval only (no LLM calls), so it's free, fast and deterministic:
-  - hit@1 / hit@k: is a chunk containing the expected passage ranked first / in the top k?
-  - MRR: mean reciprocal rank of the first correct chunk
+For each answerable question, is a chunk containing the gold passage retrieved, and how high?
+  - hit@1 / hit@k (a.k.a. recall@k with one gold passage): found at rank 1 / within the top k
+  - MRR: mean of 1/rank of the first correct chunk (0 if missed)
   - vector-only vs hybrid, to justify adding BM25
-  - relevance gate: answerable questions must pass, unanswerable ones must be blocked
+Relevance gate: answerable questions must pass it, off-topic ones must be blocked.
 
-Usage:  python -m eval.run_eval [--threshold 0.35]
+Usage:
+  python -m eval.run_eval                                   # bundled sample docs
+  python -m eval.run_eval --dataset crypto_unit2 --docs-dir "C:/Users/me/Downloads"
 """
 
 import argparse
-import json
 import sys
-import tempfile
-from pathlib import Path
+from collections import defaultdict
 
 from app.config import Settings
-from app.embeddings import FastEmbedEmbedder
-from app.ingestion.chunker import Chunk, chunk_pages
-from app.ingestion.parsers import parse_file
 from app.retrieval import HybridRetriever
-from app.store import VectorStore
-
-ROOT = Path(__file__).resolve().parent.parent
+from eval.common import build_index, check_labels, load_dataset, rank_of_first_match
 
 
-def is_match(chunk: Chunk, case: dict) -> bool:
-    return chunk.filename == case["file"] and case["expect"].lower() in chunk.text.lower()
-
-
-def rank_of_first_match(chunks: list[Chunk], case: dict) -> int | None:
-    return next((i + 1 for i, c in enumerate(chunks) if is_match(c, case)), None)
-
-
-def summarise(name: str, ranks: list[int | None], k: int) -> None:
+def metrics(ranks: list[int | None], k: int) -> str:
     n = len(ranks)
     hit1 = sum(r == 1 for r in ranks) / n
     hitk = sum(r is not None and r <= k for r in ranks) / n
     mrr = sum(1 / r for r in ranks if r) / n
-    print(f"  {name:<12} hit@1={hit1:.2f}  hit@{k}={hitk:.2f}  MRR={mrr:.2f}")
+    return f"hit@1={hit1:.2f}  hit@{k}={hitk:.2f}  MRR={mrr:.2f}"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset", default="sample_docs")
+    parser.add_argument("--docs-dir", default=None, help="folder containing the dataset's documents")
     parser.add_argument("--threshold", type=float, default=None, help="override MIN_RELEVANCE")
     args = parser.parse_args()
 
     settings = Settings(_env_file=None)
     threshold = args.threshold if args.threshold is not None else settings.min_relevance
-    cases = json.loads((ROOT / "eval" / "questions.json").read_text(encoding="utf-8"))
+    k = settings.top_k
+    ds = load_dataset(args.dataset, args.docs_dir)
 
-    embedder = FastEmbedEmbedder(settings.embedding_model)
-    with tempfile.TemporaryDirectory() as tmp:
-        store = VectorStore(Path(tmp))
-        for path in sorted((ROOT / "sample_docs").iterdir()):
-            chunks = chunk_pages(
-                parse_file(path.name, path.read_bytes()), path.stem, path.name,
-                settings.chunk_size, settings.chunk_overlap,
-            )
-            store.add(chunks, embedder.embed_documents([c.text for c in chunks]))
-        print(f"Indexed {len(store)} chunks from sample_docs/\n")
+    store, embedder, tmp = build_index(ds, settings)
+    try:
+        print(f"Dataset: {ds.name} | {len(ds.doc_paths)} document(s), {len(store)} chunks\n")
+        bad_labels = check_labels(ds, store)
+        if bad_labels:
+            print(f"WARNING: gold phrase not found in any chunk (fix the labels): {bad_labels}\n")
 
         retriever = HybridRetriever(
-            store, embedder, top_k=settings.top_k, candidate_k=settings.candidate_k, min_relevance=threshold
+            store, embedder, top_k=k, candidate_k=settings.candidate_k, min_relevance=threshold
         )
-
-        hybrid_ranks, vector_ranks, misses = [], [], []
-        answerable_sims = []
-        for case in cases["answerable"]:
+        hybrid, vector, by_type = [], [], defaultdict(list)
+        misses, answerable_sims = [], []
+        for case in ds.answerable:
             result = retriever.retrieve(case["question"])
-            answerable_sims.append(result.max_similarity)
+            answerable_sims.append((result.max_similarity, case["id"]))
             r = rank_of_first_match([h.chunk for h in result.hits], case)
-            hybrid_ranks.append(r)
-            vec = [c for c, _ in store.search(embedder.embed_query(case["question"]), settings.top_k)]
-            vector_ranks.append(rank_of_first_match(vec, case))
+            hybrid.append(r)
+            by_type[case.get("type", "all")].append(r)
+            vec_chunks = [c for c, _ in store.search(embedder.embed_query(case["question"]), k)]
+            vector.append(rank_of_first_match(vec_chunks, case))
             if r is None:
-                misses.append(case["question"])
+                misses.append(case["id"])
 
-        unanswerable_sims = [retriever.retrieve(q).max_similarity for q in cases["unanswerable"]]
-        near_miss = [(q, retriever.retrieve(q).max_similarity) for q in cases.get("near_miss", [])]
+        off_topic = [(retriever.retrieve(q).max_similarity, q) for q in ds.unanswerable]
+        near_miss = [(retriever.retrieve(q).max_similarity, q) for q in ds.near_miss]
+    finally:
         store.close()  # release Qdrant's file lock before the temp dir is deleted (Windows)
+        tmp.cleanup()
 
-    k = settings.top_k
-    print(f"Retrieval ({len(cases['answerable'])} answerable questions)")
-    summarise("vector-only", vector_ranks, k)
-    summarise("hybrid", hybrid_ranks, k)
-    for q in misses:
-        print(f"  MISS: {q}")
+    print(f"Retrieval ({len(ds.answerable)} answerable questions, top {k})")
+    print(f"  vector-only  {metrics(vector, k)}")
+    print(f"  hybrid       {metrics(hybrid, k)}")
+    if len(by_type) > 1:
+        for t, ranks in sorted(by_type.items()):
+            print(f"    {t:<11} (n={len(ranks):>2}) {metrics(ranks, k)}")
+    for m in misses:
+        print(f"  MISS: {m}")
 
-    passed = sum(s >= threshold for s in answerable_sims)
-    blocked = sum(s < threshold for s in unanswerable_sims)
+    passed = [s for s, _ in answerable_sims if s >= threshold]
+    blocked = [s for s, _ in off_topic if s < threshold]
+    min_ans = min(answerable_sims)
+    max_off = max(off_topic) if off_topic else (0.0, "")
     print(f"\nRelevance gate (threshold={threshold})")
-    print(f"  answerable passed:    {passed}/{len(answerable_sims)}   "
-          f"min sim={min(answerable_sims):.3f}")
-    print(f"  unanswerable blocked: {blocked}/{len(unanswerable_sims)}   "
-          f"max sim={max(unanswerable_sims):.3f}")
+    print(f"  answerable passed:    {len(passed)}/{len(answerable_sims)}   lowest sim={min_ans[0]:.3f} ({min_ans[1]})")
+    print(f"  off-topic blocked:    {len(blocked)}/{len(off_topic)}   highest sim={max_off[0]:.3f} ({max_off[1]})")
+    if off_topic and max_off[0] < min_ans[0]:
+        print(f"  separable: any threshold in ({max_off[0]:.3f}, {min_ans[0]:.3f}) gives a perfect gate")
+    elif off_topic:
+        print("  NOT separable by similarity alone on this dataset")
 
     if near_miss:
-        # On-topic vocabulary but not actually answered by the docs. Similarity can't separate
-        # these from real answers, so they pass the gate by design and the LLM must decline
-        # ("the documents don't say..."). Shown for visibility, not graded.
-        print("\nNear-miss questions (gate can't catch these; the prompt handles them)")
-        for q, s in near_miss:
-            print(f"  sim={s:.3f}  {q}")
+        print("\nNear-miss questions (on-topic words, answer not in the docs; the prompt must handle these)")
+        for s, q in near_miss:
+            print(f"  sim={s:.3f} {'passes gate' if s >= threshold else 'blocked'}  {q}")
 
-    ok = not misses and passed == len(answerable_sims) and blocked == len(unanswerable_sims)
+    ok = not misses and len(passed) == len(answerable_sims) and len(blocked) == len(off_topic)
     print("\nRESULT:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 
