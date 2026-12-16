@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DocuChat</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 30 16 16 30 2 16Z' fill='%234f46e5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -58,8 +59,8 @@
         <h2 class="section-title">Sources</h2>
         <button id="close-sources" class="ghost icon" type="button" aria-label="Close sources">✕</button>
       </div>
-      <p id="sources-hint" class="muted small">Retrieved passages for the selected answer appear here, with their similarity score.</p>
-      <ol id="sources-list" class="sources-list"></ol>
+      <p id="sources-hint" class="muted small">Passages the selected answer is based on appear here, with their similarity score (higher = closer match to your question).</p>
+      <div id="sources-list" class="sources-list"></div>
     </aside>
   </div>
 

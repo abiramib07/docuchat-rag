@@ -6,7 +6,8 @@ const HISTORY_LIMIT = 6; // messages sent back to the server (server trims again
 
 const state = {
   history: [],      // [{role, content}] for completed, successful turns only
-  busy: false,
+  busy: false,      // a chat answer is streaming
+  uploading: false, // documents are being indexed
 };
 
 // ---------- documents ----------
@@ -43,30 +44,64 @@ function renderDoc(doc) {
   return li;
 }
 
+// Embedding runs on the server's CPU, so a large PDF can take 20-30 s. Show clear progress
+// and lock the upload box meanwhile, so the user doesn't think it failed and upload again.
 async function uploadFiles(files) {
+  if (state.uploading || !files.length) return;
+  state.uploading = true;
+  const zone = $("#dropzone");
+  const input = $("#file-input");
   const status = $("#upload-status");
-  for (const file of files) {
-    status.replaceChildren(el("span", "", `Indexing ${file.name}…`));
+  zone.classList.add("busy");
+  zone.setAttribute("aria-busy", "true");
+  input.disabled = true;
+  const results = [];
+
+  for (const [i, file] of files.entries()) {
+    const started = Date.now();
+    const label = files.length > 1 ? `${file.name} (${i + 1}/${files.length})` : file.name;
+    const render = () => {
+      const secs = Math.round((Date.now() - started) / 1000);
+      const line = el("span", "progress");
+      line.append(el("span", "spinner"), el("span", "", `Indexing ${label}… ${secs}s`));
+      const hint = el("div", "muted small", "Large PDFs can take up to a minute. Please keep this tab open.");
+      status.replaceChildren(line, hint);
+    };
+    render();
+    const timer = setInterval(render, 1000);
+
     const form = new FormData();
     form.append("file", file);
     try {
       const res = await fetch("/api/documents", { method: "POST", body: form });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.detail || `Upload failed (${res.status})`);
-      const msg = body.already_indexed ? `${file.name} was already in the library.` : `Added ${file.name}.`;
-      status.replaceChildren(el("span", "ok", msg));
+      if (!res.ok) throw new Error(formatError(body.detail) || `Upload failed (${res.status})`);
+      const d = body.document;
+      results.push(el("div", "ok", body.already_indexed
+        ? `✓ ${file.name} is already in the library.`
+        : `✓ Added ${file.name}: ${d.pages} page${d.pages === 1 ? "" : "s"}, ${d.chunks} chunks.`));
+      await loadDocuments(); // show each document as soon as it's ready
     } catch (err) {
-      status.replaceChildren(el("span", "error", `${file.name}: ${err.message}`));
+      results.push(el("div", "error", `✕ ${file.name}: ${err.message}`));
+    } finally {
+      clearInterval(timer);
     }
   }
-  loadDocuments();
+
+  status.replaceChildren(...results);
+  zone.classList.remove("busy");
+  zone.removeAttribute("aria-busy");
+  input.disabled = false;
+  state.uploading = false;
 }
 
 function setupUpload() {
   const zone = $("#dropzone");
   const input = $("#file-input");
   input.onchange = () => { uploadFiles([...input.files]); input.value = ""; };
-  zone.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } };
+  zone.onkeydown = (e) => {
+    if ((e.key === "Enter" || e.key === " ") && !state.uploading) { e.preventDefault(); input.click(); }
+  };
   ["dragenter", "dragover"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.add("dragover"); }));
   ["dragleave", "drop"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.remove("dragover"); }));
   zone.addEventListener("drop", (e) => uploadFiles([...e.dataTransfer.files]));
@@ -109,7 +144,7 @@ async function ask(question) {
         bubble.innerHTML = renderMarkdown(event.answer, sources.length);
         if (!event.grounded) bubble.append(el("span", "badge", "No matching passages"));
         wrap.cited = event.cited;
-        showSources(wrap, event.cited);
+        showSources(wrap, event.cited, true);
         state.history.push({ role: "user", content: question }, { role: "assistant", content: event.answer });
       } else if (event.type === "error") {
         throw new Error(event.message);
@@ -150,7 +185,7 @@ function addMessage(role, text) {
   wrap.append(bubble);
   if (role === "assistant") {
     wrap.onclick = (e) => {
-      if (wrap.sources) showSources(wrap, wrap.cited || []);
+      if (wrap.sources) showSources(wrap, wrap.cited || [], wrap.cited !== undefined);
       const cite = e.target.closest("button.cite");
       if (cite) flashSource(Number(cite.dataset.id));
     };
@@ -167,15 +202,48 @@ function scrollToBottom() {
 
 // ---------- sources panel ----------
 
-function showSources(wrap, cited) {
+// The retriever always sends the top 5 passages to the model, but the answer usually cites
+// only some of them. Show the cited ones first, and tuck the rest away so it's clear
+// which passages the answer is actually based on.
+function showSources(wrap, cited, answered = false) {
   document.querySelectorAll(".msg.selected").forEach((m) => m.classList.remove("selected"));
   wrap.classList.add("selected");
-  const list = $("#sources-list");
-  $("#sources-hint").hidden = true;
-  list.replaceChildren(...(wrap.sources || []).map((s) => renderSource(s, cited.includes(s.id))));
-  if (!wrap.sources?.length) {
-    $("#sources-hint").hidden = false;
+  const container = $("#sources-list");
+  const sources = wrap.sources || [];
+  $("#sources-hint").hidden = sources.length > 0;
+  if (!sources.length) { container.replaceChildren(); return; }
+
+  if (!answered) {
+    container.replaceChildren(
+      el("p", "sources-caption", `${sources.length} passages retrieved. Writing the answer…`),
+      sourceList(sources, false),
+    );
+    return;
   }
+
+  const used = cited.map((id) => sources.find((s) => s.id === id)).filter(Boolean);
+  const unused = sources.filter((s) => !cited.includes(s.id));
+  const parts = [];
+  if (used.length) {
+    parts.push(el("p", "sources-caption", `Used in this answer (${used.length})`), sourceList(used, true));
+  } else {
+    parts.push(el("p", "sources-caption", "The answer didn't cite any passage."));
+  }
+  if (unused.length) {
+    const more = el("details", "sources-more");
+    more.append(
+      el("summary", "", `Also retrieved, not used in the answer (${unused.length})`),
+      sourceList(unused, false),
+    );
+    parts.push(more);
+  }
+  container.replaceChildren(...parts);
+}
+
+function sourceList(sources, cited) {
+  const ol = el("ol", "sources-group");
+  ol.append(...sources.map((s) => renderSource(s, cited)));
+  return ol;
 }
 
 function renderSource(s, isCited) {
@@ -185,9 +253,17 @@ function renderSource(s, isCited) {
   head.append(
     el("span", "cite", String(s.id)),
     Object.assign(el("span", "source-file", s.filename), { title: s.filename }),
-    el("span", "muted small", `p.${s.page}`),
   );
-  if (s.similarity !== null) head.append(el("span", "source-score", `sim ${s.similarity.toFixed(2)}`));
+  const page = el("span", "pill pill-page", `Page ${s.page}`);
+  page.title = `Found on page ${s.page} of ${s.filename}`;
+  head.append(page);
+  if (s.similarity !== null) {
+    // Colour by strength so it's readable at a glance (thresholds match the bge model's score range)
+    const level = s.similarity >= 0.7 ? "high" : s.similarity >= 0.55 ? "mid" : "low";
+    const score = el("span", `pill pill-score ${level}`, `Match ${s.similarity.toFixed(2)}`);
+    score.title = "Similarity between this passage and your question (0–1, higher = closer in meaning)";
+    head.append(score);
+  }
   const text = el("div", "source-text", s.text);
   const toggle = el("button", "source-toggle", "Show more");
   toggle.type = "button";
@@ -202,6 +278,8 @@ function renderSource(s, isCited) {
 function flashSource(id) {
   const node = document.getElementById(`source-${id}`);
   if (!node) return;
+  const details = node.closest("details");
+  if (details) details.open = true;
   $("#sources-panel").classList.add("open");
   node.scrollIntoView({ behavior: "smooth", block: "nearest" });
   node.classList.add("flash");
