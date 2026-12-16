@@ -9,3 +9,9 @@ data/
 # secrets - never commit
 *.pat*
 git.pat.md
+
+# eval run outputs
+eval/results/
+
+# personal prep notes
+loom.md

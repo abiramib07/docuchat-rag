@@ -31,7 +31,7 @@
  FastAPI app
    ├── ingestion/   parse (pypdf) ─► chunk ─► embed ─► store
    ├── retrieval/   BM25 + vector search ─► RRF fusion ─► relevance gate
-   ├── generation/  prompt builder ─► Claude (streaming) ─► citation check
+   ├── generation/  prompt builder ─► LLM (streaming) ─► citation check
    └── observability/  request-id, JSON logs, per-stage timings
    ▼
  Local storage (./data)
@@ -45,7 +45,7 @@
 3. Hybrid search → top 5 chunks.
 4. **Relevance gate:** if the best vector similarity is below a threshold → return "not found in your documents" *without calling the LLM* (cheap, no hallucination).
 5. Build prompt: system rules + numbered sources + last 3 chat turns + question.
-6. Stream Claude's answer to the browser over SSE.
+6. Stream the LLM's answer to the browser over SSE.
 7. Post-process: keep only citations `[n]` that refer to real sources; send source list.
 8. Log one structured line: request id, timings per stage, token usage, chunk ids + scores.
 
@@ -57,7 +57,7 @@
 |---|---|---|---|
 | Backend | **Python + FastAPI** | Node/Express, Django | Python owns the RAG ecosystem; FastAPI gives async, typed request models, auto OpenAPI docs, and easy SSE. |
 | Frontend | **Single HTML/CSS/JS page served by FastAPI** | React + Vite, Streamlit | No Node build step, one container, one port. Streamlit can't do a custom chat + citations UI well. React would be worth it once the UI grows. |
-| LLM | **Claude Opus 5.5** (`claude-opus-5-5`), streaming, low effort | GPT-class models, local Llama | Strong instruction following → reliable "cite or say I don't know". Low effort keeps latency/cost down for Q&A. Server-side refusal fallback enabled. Provider is behind one interface, so it can be swapped. |
+| LLM | **Gemini 3.5 Flash-Lite** (thinking low) by default; **Mistral Small** and **Claude Opus 5.5** selectable with `LLM_PROVIDER` | GPT-class models, local models via Ollama, full Gemini Flash | Free tier, ~1 s to first token, correct cited answers in end-to-end tests. Full Flash took 37–68 s because of hidden reasoning. Local models were ruled out by the dev machine (7 GB RAM, no GPU). All providers sit behind one interface. |
 | Embeddings | **BAAI/bge-small-en-v1.5 via fastembed (local, ONNX)** | OpenAI / Voyage embeddings API, sentence-transformers | Free, no second API key, no data leaves the machine for indexing, ~130 MB, fast on CPU. Good MTEB retrieval score for its size. Trade-off: English-focused, weaker than large API models. |
 | Vector store | **Qdrant** — embedded mode locally, server/Cloud in production (same code, set `QDRANT_URL`) | Chroma, FAISS, pgvector, NumPy | No server needed for dev; clear production path; payload filters for delete-by-document. *(Initially built on a NumPy store, then swapped behind the same interface.)* |
 | Keyword search | **BM25 (rank_bm25)** | Vector only | Dense embeddings miss exact terms (error codes, names, numbers). BM25 catches them. |
@@ -126,7 +126,7 @@ RAG/
 │   ├── embeddings.py        # Embedder interface + fastembed impl
 │   ├── store.py             # VectorStore on Qdrant (embedded or server)
 │   ├── retrieval.py         # BM25 + vector + RRF + gate
-│   ├── llm.py               # LLM interface + Claude impl (streaming)
+│   ├── llm.py               # LLM interface + Gemini, Mistral and Claude impls (streaming)
 │   ├── prompts.py           # system prompt + prompt builder
 │   ├── rag.py               # orchestrates one chat turn
 │   └── static/              # index.html, styles.css, app.js
@@ -162,7 +162,7 @@ RAG/
 - **Compute:** container on AWS ECS Fargate / GCP Cloud Run / Azure Container Apps, autoscaled; stateless API.
 - **Storage:** files → S3/GCS/Blob; vectors → Qdrant Cloud / self-hosted Qdrant cluster (set `QDRANT_URL`).
 - **Ingestion:** move to a queue + worker (SQS/PubSub + worker container) so uploads don't block requests.
-- **LLM:** Claude via the Claude API or Bedrock/Vertex; prompt caching on the fixed system prompt; per-tenant rate limits and budgets.
+- **LLM:** Gemini via Vertex AI; or self-hosted open-weight models (Mistral, Gemma) with vLLM; Claude via the Claude API or Bedrock/Vertex; prompt caching on the fixed system prompt; per-tenant rate limits and budgets.
 - **Security:** auth (OIDC), secrets in Secrets Manager, per-tenant data isolation, PII scanning on upload.
 - **Observability:** OpenTelemetry traces → CloudWatch/Cloud Trace/Grafana; dashboards for latency, tokens, gate rate, error rate; user 👍/👎 feedback logged for eval.
 
@@ -174,7 +174,7 @@ RAG/
 | 2 | Parsers + chunker + tests | 1 h |
 | 3 | Embedder + vector store + tests | 1 h |
 | 4 | Hybrid retrieval + gate + tests | 1 h |
-| 5 | Prompt builder + Claude streaming + `/api/chat` SSE + API tests | 1.5 h |
+| 5 | Prompt builder + LLM streaming + `/api/chat` SSE + API tests | 1.5 h |
 | 6 | Frontend (upload, doc list, chat, sources panel) | 1.5 h |
 | 7 | Sample docs + eval script, Dockerfile | 0.5 h |
 | 8 | README draft (you write the reasoning), screenshots, Loom | 1 h |
