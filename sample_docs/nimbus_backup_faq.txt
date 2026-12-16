@@ -1,0 +1,38 @@
+Nimbus Backup - Frequently Asked Questions
+(Fictional product, sample content for the DocuChat demo.)
+
+PLANS AND PRICING
+
+Nimbus Backup has three plans. Starter costs 5 USD per month and includes 200 GB of storage for one device. Plus costs 12 USD per month and includes 2 TB of storage for up to five devices. Business costs 9 USD per user per month, with 5 TB of pooled storage per user, admin console, and SSO.
+
+Annual billing gives a 20 percent discount on all plans. Additional storage can be added in blocks of 1 TB for 4 USD per month.
+
+FREE TRIAL AND REFUNDS
+
+Every plan comes with a 14-day free trial; no credit card is required. If you are not satisfied, you can request a full refund within 30 days of your first payment. Refunds for annual plans after 30 days are pro rated for the unused months. Refunds are not available for add-on storage.
+
+HOW BACKUPS WORK
+
+The Nimbus desktop agent backs up changed files every 15 minutes by default. You can change the interval to 5 minutes, hourly, or daily in Settings > Schedule. Files are encrypted on your device with AES-256 before upload, and your encryption key never leaves your device unless you enable key escrow.
+
+Nimbus keeps previous versions of each file for 30 days on Starter, 90 days on Plus, and 1 year on Business. Deleted files are kept for the same period before being permanently removed.
+
+RESTORING FILES
+
+You can restore individual files from the web app or the desktop agent. To restore a whole device, use "Restore device" in the desktop agent and choose the backup date. Business customers can also request a physical drive shipment for restores larger than 1 TB; this costs 99 USD per drive.
+
+SYSTEM REQUIREMENTS
+
+The desktop agent supports Windows 10 and later, macOS 13 and later, and Ubuntu 22.04 and later. It needs at least 4 GB of RAM and 1 GB of free disk space for its local cache.
+
+ERROR CODES
+
+NB-101: Authentication failed. Sign out and sign in again; if you use SSO, ask your admin to check that your account is active.
+NB-204: Storage quota exceeded. Delete old versions, exclude large folders, or add storage.
+NB-317: Network timeout while uploading. The agent retries automatically; if it persists for more than 24 hours, check your firewall allows outbound HTTPS to *.nimbus-backup.example.
+NB-450: File locked by another application. Close the application holding the file; the agent will retry on the next run.
+NB-503: Nimbus service temporarily unavailable. Check status.nimbus-backup.example for incidents.
+
+SUPPORT
+
+Starter and Plus customers get email support with a target first response time of 24 hours. Business customers get 24/7 chat and phone support with a 1-hour first response target for priority 1 issues.
