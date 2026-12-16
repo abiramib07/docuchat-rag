@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+data/
+.fastembed_cache/
+
+# secrets - never commit
+*.pat*
+git.pat.md
