@@ -29,7 +29,7 @@ NO_CONTEXT_ANSWER = (
 
 NO_DOCUMENTS_ANSWER = "There are no documents yet. Upload a PDF, TXT or Markdown file to get started."
 
-_CITATION = re.compile(r"\[(\d+)\]")
+_CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")  # [1] or [1, 2, 3]
 
 
 def format_sources(hits: list[Hit]) -> str:
@@ -57,20 +57,24 @@ def retrieval_query(question: str, history: list[dict]) -> str:
 
 
 def clean_citations(answer: str, num_sources: int) -> tuple[str, list[int], list[int]]:
-    """Drop citations that point at non-existent sources.
+    """Drop citations that point at non-existent sources, and normalise grouped citations.
 
+    Models sometimes write "[1, 2, 3]" instead of "[1][2][3]" (found by the answer eval);
+    both forms are accepted and rewritten as "[1][2][3]" so the UI can link each one.
     Returns (cleaned answer, valid cited ids in order of first use, invalid ids removed).
     """
     valid: list[int] = []
     invalid: list[int] = []
 
     def _check(match: re.Match) -> str:
-        n = int(match.group(1))
-        if 1 <= n <= num_sources:
-            if n not in valid:
-                valid.append(n)
-            return match.group(0)
-        invalid.append(n)
-        return ""
+        kept = []
+        for n in (int(x) for x in re.findall(r"\d+", match.group(1))):
+            if 1 <= n <= num_sources:
+                kept.append(f"[{n}]")
+                if n not in valid:
+                    valid.append(n)
+            else:
+                invalid.append(n)
+        return "".join(kept)
 
     return _CITATION.sub(_check, answer), valid, invalid

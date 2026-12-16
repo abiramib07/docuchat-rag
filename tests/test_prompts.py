@@ -32,3 +32,17 @@ def test_clean_citations_drops_invalid_ids():
     assert text == "A [1]. B [3][1]. C ."
     assert valid == [1, 3]
     assert invalid == [7]
+
+
+def test_clean_citations_accepts_grouped_form():
+    # Regression: the answer eval showed the model sometimes writes "[1, 2, 3]".
+    text, valid, invalid = clean_citations("Issues a TGT [1, 2, 9]. Also [3].", num_sources=3)
+    assert text == "Issues a TGT [1][2]. Also [3]."
+    assert valid == [1, 2, 3]
+    assert invalid == [9]
+
+
+def test_clean_citations_ignores_non_citation_brackets():
+    text, valid, _ = clean_citations("Block sizes [64, 128] bits [x] are common [1].", num_sources=1)
+    # "[64, 128]" looks like a citation list but points nowhere, so it's dropped as invalid
+    assert valid == [1] and "[x]" in text
