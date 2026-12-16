@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import Settings, get_settings
 from app.embeddings import Embedder, FastEmbedEmbedder
 from app.ingestion.parsers import ParseError
-from app.llm import LLM, ClaudeLLM
+from app.llm import LLM, build_llm
 from app.logging_setup import RequestIdMiddleware, configure_logging, request_id_var
 from app.models import ChatRequest, DocumentInfo, UploadResult
 from app.rag import RagService
@@ -37,9 +37,7 @@ def create_app(
         logger.info("loading embedding model", extra={"fields": {"model": settings.embedding_model}})
         embedder = FastEmbedEmbedder(settings.embedding_model)
     if llm is None:
-        llm = ClaudeLLM(
-            settings.anthropic_api_key, settings.llm_model, settings.llm_effort, settings.llm_max_tokens
-        )
+        llm = build_llm(settings)
 
     store = VectorStore(path=settings.qdrant_path, url=settings.qdrant_url, api_key=settings.qdrant_api_key)
     rag = RagService(settings, store, embedder, llm)

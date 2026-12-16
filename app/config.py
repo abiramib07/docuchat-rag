@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -9,11 +10,26 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # LLM
-    anthropic_api_key: str = ""
-    llm_model: str = "claude-opus-5-5"
-    llm_effort: str = "low"  # Q&A over short context doesn't need deep reasoning
+    # LLM: which provider answers questions. All sit behind the same LLM interface.
+    llm_provider: Literal["gemini", "mistral", "claude"] = "gemini"
     llm_max_tokens: int = 4096
+
+    # Gemini (default). Flash-Lite with low thinking: ~1 s to first token in testing,
+    # whereas full Flash spent 30+ s on hidden reasoning before answering.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_thinking_level: str = "low"
+    # Tried (comma-separated) when the main model is overloaded; measured ~1.4 s to first token.
+    gemini_fallback_models: str = "gemini-3.1-flash-lite"
+
+    # Mistral. mistral-small is open-weight (Apache 2.0); mistral-medium is stronger.
+    mistral_api_key: str = ""
+    mistral_model: str = "mistral-small-latest"
+
+    # Claude (alternative)
+    anthropic_api_key: str = ""
+    claude_model: str = "claude-opus-5-5"
+    claude_effort: str = "low"  # Q&A over short context doesn't need deep reasoning
 
     # Embeddings
     embedding_model: str = "BAAI/bge-small-en-v1.5"
