@@ -173,3 +173,16 @@ def test_invalid_chat_requests(client, payload):
 
 def test_health(client):
     assert client.get("/api/health").json() == {"status": "ok", "documents": 0}
+
+
+def test_concurrent_uploads_of_same_file_index_once(client):
+    """Regression: a user re-uploading while the first upload was still embedding
+    used to index the document twice."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda _: _upload(client).json(), range(4)))
+
+    assert sum(not r["already_indexed"] for r in results) == 1
+    docs = client.get("/api/documents").json()
+    assert len(docs) == 1 and docs[0]["chunks"] == results[0]["document"]["chunks"]

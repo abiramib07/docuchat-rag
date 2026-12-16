@@ -9,6 +9,7 @@ import hashlib
 import logging
 import re
 import shutil
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -47,6 +48,10 @@ class RagService:
             min_relevance=settings.min_relevance,
         )
         settings.uploads_dir.mkdir(parents=True, exist_ok=True)
+        # Ingestion is CPU-bound (embedding), so running uploads in parallel gains nothing,
+        # and serialising them makes the "already indexed?" check race-free: two uploads of
+        # the same file can't both pass it and index the document twice.
+        self._ingest_lock = threading.Lock()
 
     # ---- documents ---------------------------------------------------------
 
@@ -54,6 +59,10 @@ class RagService:
         return [DocumentInfo(**d) for d in self._store.documents()]
 
     def ingest(self, filename: str, data: bytes) -> UploadResult:
+        with self._ingest_lock:
+            return self._ingest(filename, data)
+
+    def _ingest(self, filename: str, data: bytes) -> UploadResult:
         filename = _safe_filename(filename)
         doc_id = hashlib.sha256(data).hexdigest()[:16]
 

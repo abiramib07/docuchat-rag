@@ -61,3 +61,11 @@ def test_version_bumps_on_change(tmp_path):
     v0 = store.version
     _add(store, "d1", ["x"])
     assert store.version > v0
+
+
+def test_re_adding_same_chunks_does_not_duplicate(tmp_path):
+    store = VectorStore(tmp_path)
+    _add(store, "d1", ["alpha", "beta"])
+    _add(store, "d1", ["alpha", "beta"])
+    assert len(store) == 2
+    assert store.documents()[0]["chunks"] == 2

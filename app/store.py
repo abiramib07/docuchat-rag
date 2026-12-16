@@ -85,7 +85,10 @@ class VectorStore:
                 ],
                 wait=True,
             )
-            self._chunks.extend(chunks)
+            # Upsert overwrites points with the same id, so mirror that in memory:
+            # re-adding a chunk must replace it, not duplicate it.
+            new_ids = {c.id for c in chunks}
+            self._chunks = [c for c in self._chunks if c.id not in new_ids] + chunks
             self.version += 1
 
     def delete_document(self, doc_id: str) -> bool:
