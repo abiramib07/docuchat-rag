@@ -5,6 +5,12 @@ then packs the pieces into chunks of at most `chunk_size` characters with
 `overlap` characters carried over between neighbouring chunks.
 
 Chunks never cross page boundaries, so every chunk maps to exactly one page.
+
+Contextual headers: a chunk that starts mid-section gets the most recent section heading
+prepended, e.g. "[Limitations of Kerberos]". Without it, a chunk listing "Requires a
+continuously available server..." never mentions *what* it is a list of, so neither the
+embedding nor BM25 can match a question like "What are the limitations of Kerberos?".
+This was found by the retrieval eval (see README).
 """
 
 import re
@@ -13,6 +19,12 @@ from dataclasses import dataclass
 from app.ingestion.parsers import Page
 
 _SEPARATORS = ["\n\n", "\n", ". ", " "]
+
+# A heading line: short, starts with a capital letter or a section number, at least two words,
+# and doesn't end like a sentence. PDF body lines wrap at ~90 characters, so short lines
+# without a full stop are almost always headings.
+_HEADING = re.compile(r"^(?:\d+(?:\.\d+)*\.?\s+)?[A-Z][^\n]{2,70}$")
+_BULLETS = ("", "•", "-", "*", "o ")
 
 
 @dataclass(frozen=True)
@@ -35,10 +47,27 @@ def chunk_pages(
         raise ValueError("overlap must be smaller than chunk_size")
 
     chunks: list[Chunk] = []
+    heading = None  # most recent section heading, carried across chunks and pages
     for page in pages:
         for text in split_text(_normalise(page.text), chunk_size, overlap):
+            body_lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+            starts_with_heading = bool(body_lines) and _is_heading(body_lines[0])
+            if heading and not starts_with_heading and heading not in text:
+                text = f"[{heading}]\n{text}"
             chunks.append(Chunk(doc_id, filename, page.number, len(chunks), text))
+            heading = next((ln.lstrip("#").strip().rstrip(" ,:") for ln in reversed(body_lines) if _is_heading(ln)), heading)
     return chunks
+
+
+def _is_heading(line: str) -> bool:
+    line = line.strip().lstrip("#").strip()  # Markdown headings
+    return (
+        bool(_HEADING.match(line))
+        and not line.startswith(_BULLETS)
+        and not line.endswith((".", ";", "?"))
+        and "=" not in line  # formulas like "Li = Ri-1"
+        and len(line.split()) >= 2
+    )
 
 
 def split_text(text: str, chunk_size: int, overlap: int) -> list[str]:

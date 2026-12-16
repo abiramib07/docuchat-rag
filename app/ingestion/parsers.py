@@ -5,6 +5,7 @@ Text files are treated as a single "page 1".
 """
 
 import io
+import re
 from dataclasses import dataclass
 
 from pypdf import PdfReader
@@ -39,9 +40,18 @@ def parse_file(filename: str, data: bytes) -> list[Page]:
 def _parse_pdf(data: bytes) -> list[Page]:
     try:
         reader = PdfReader(io.BytesIO(data))
-        return [Page(i + 1, page.extract_text() or "") for i, page in enumerate(reader.pages)]
+        return [Page(i + 1, _clean_pdf_text(page.extract_text() or "")) for i, page in enumerate(reader.pages)]
     except Exception as exc:  # pypdf raises a variety of errors on malformed files
         raise ParseError(f"Could not read PDF: {exc}") from exc
+
+
+# Word/PowerPoint exports often draw bullets with Symbol/Wingdings glyphs, which come out of
+# text extraction as Unicode "private use" characters (e.g. U+F0B7) and display as empty boxes.
+_PRIVATE_USE_GLYPHS = re.compile("[-]")
+
+
+def _clean_pdf_text(text: str) -> str:
+    return _PRIVATE_USE_GLYPHS.sub("•", text)
 
 
 def _decode_text(data: bytes) -> str:

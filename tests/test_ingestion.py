@@ -70,3 +70,35 @@ class TestParsers:
     def test_non_utf8_text_falls_back(self):
         pages = parse_file("legacy.txt", "café".encode("latin-1"))
         assert pages[0].text == "café"
+
+
+class TestContextualHeaders:
+    def test_chunk_continuing_a_section_gets_its_heading(self):
+        body = " ".join(f"Limitation number {i} is described here in detail." for i in range(40))
+        pages = [Page(1, f"Limitations of Kerberos,\n\n{body}")]
+        chunks = chunk_pages(pages, "d", "k.pdf", chunk_size=300, overlap=50)
+        assert len(chunks) > 2
+        assert chunks[0].text.startswith("Limitations of Kerberos")  # heading already there: no prefix
+        assert all(c.text.startswith("[Limitations of Kerberos]") for c in chunks[1:])
+
+    def test_heading_carries_across_pages_and_updates(self):
+        pages = [Page(1, "2. Data Encryption Standard\n\n" + "DES text. " * 60), Page(2, "More DES details. " * 5)]
+        chunks = chunk_pages(pages, "d", "c.pdf", chunk_size=300, overlap=0)
+        assert chunks[-1].page == 2 and chunks[-1].text.startswith("[2. Data Encryption Standard]")
+
+    def test_markdown_headings_are_detected(self):
+        pages = [Page(1, "## Annual leave\n\n" + "Leave rules apply. " * 40)]
+        chunks = chunk_pages(pages, "d", "h.md", chunk_size=300, overlap=0)
+        assert chunks[1].text.startswith("[Annual leave]")
+
+    @pytest.mark.parametrize("line", ["This line ends like a sentence.", " A bullet point", "Li = Ri-1", "word"])
+    def test_non_headings_are_ignored(self, line):
+        from app.ingestion.chunker import _is_heading
+
+        assert not _is_heading(line)
+
+
+def test_pdf_symbol_font_bullets_become_real_bullets():
+    from app.ingestion.parsers import _clean_pdf_text
+
+    assert _clean_pdf_text("\uf0b7 First point\n\uf0a7 Second") == "• First point\n• Second"
