@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DocuChat</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Documents">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">◆</span>
+        <div>
+          <h1>DocuChat</h1>
+          <p class="tagline">Answers from your documents, with sources.</p>
+        </div>
+      </div>
+
+      <label id="dropzone" class="dropzone" tabindex="0">
+        <input id="file-input" type="file" accept=".pdf,.txt,.md" multiple hidden>
+        <strong>Upload documents</strong>
+        <span>Drop files here or click · PDF, TXT, MD · max 20 MB</span>
+      </label>
+      <div id="upload-status" class="upload-status" role="status" aria-live="polite"></div>
+
+      <h2 class="section-title">Library <span id="doc-count" class="count">0</span></h2>
+      <ul id="doc-list" class="doc-list"></ul>
+      <p id="doc-empty" class="muted small">No documents yet.</p>
+    </aside>
+
+    <main class="chat" aria-label="Chat">
+      <header class="chat-header">
+        <span class="muted small">Answers use only your documents. Citations like <span class="cite static">1</span> link to the passage.</span>
+        <button id="new-chat" class="ghost" type="button">New chat</button>
+      </header>
+
+      <div id="messages" class="messages" aria-live="polite">
+        <div id="welcome" class="welcome">
+          <h2>Ask anything about your documents</h2>
+          <p class="muted">Upload a file on the left, then try a question like:</p>
+          <div class="suggestions">
+            <button type="button" class="chip">Summarise the key points</button>
+            <button type="button" class="chip">What are the main requirements?</button>
+            <button type="button" class="chip">Are there any deadlines or dates mentioned?</button>
+          </div>
+        </div>
+      </div>
+
+      <form id="chat-form" class="composer">
+        <textarea id="question" rows="1" maxlength="2000" placeholder="Ask a question…" aria-label="Question" required></textarea>
+        <button id="send" type="submit" class="primary">Send</button>
+      </form>
+    </main>
+
+    <aside id="sources-panel" class="sources" aria-label="Sources">
+      <div class="sources-header">
+        <h2 class="section-title">Sources</h2>
+        <button id="close-sources" class="ghost icon" type="button" aria-label="Close sources">✕</button>
+      </div>
+      <p id="sources-hint" class="muted small">Retrieved passages for the selected answer appear here, with their similarity score.</p>
+      <ol id="sources-list" class="sources-list"></ol>
+    </aside>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
