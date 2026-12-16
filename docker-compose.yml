@@ -1,0 +1,25 @@
+services:
+  docuchat:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: .env
+    volumes:
+      - docuchat-data:/data
+    restart: unless-stopped
+    # By default the app uses embedded Qdrant inside /data.
+    # To use a separate Qdrant server instead (production-like), run:
+    #   docker compose --profile qdrant-server up --build
+    # with QDRANT_URL=http://qdrant:6333 in .env
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.4
+    profiles: ["qdrant-server"]
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
+
+volumes:
+  docuchat-data:
+  qdrant-data:
